@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12345a">
+<title>School Management System</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#12345a;--blue:#1769aa;--sky:#eaf4fc;--ink:#1e293b;--muted:#64748b;--line:#dbe4ee;--white:#fff;--green:#16794b;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f3f6fa;color:var(--ink)}
+header{background:var(--navy);color:white;padding:17px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}header small{opacity:.85}
+main{max-width:1100px;margin:22px auto;padding:0 14px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 3px 12px #0f27400a}
+h2{font-size:19px;margin:0 0 16px;color:var(--navy)}
+label{display:block;font-weight:600;font-size:13px;margin:0 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;background:white;color:var(--ink)}
+input:focus,select:focus{outline:2px solid #93c5fd;border-color:var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field.full{grid-column:1/-1}
+button{border:0;border-radius:8px;padding:12px 17px;font-weight:700;font-size:14px;cursor:pointer}
+.primary{background:var(--blue);color:white}.secondary{background:#e8eef5;color:var(--navy)}.danger{background:#fee4e2;color:var(--red)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.hidden{display:none!important}.muted{color:var(--muted);font-size:13px}
+.notice{padding:11px 13px;border-radius:8px;margin:12px 0;font-size:14px;display:none;white-space:pre-wrap}
+.notice.ok{display:block;background:#e8f7ef;color:#12613c}.notice.err{display:block;background:#fff0ef;color:#9d2018}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.stat{background:var(--sky);padding:14px;border-radius:10px}.stat strong{display:block;font-size:23px;color:var(--navy)}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:600px}
+th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}
+th{background:#f4f8fc;color:var(--navy)}
+.tablewrap{overflow-x:auto}
+#loginPanel{max-width:480px;margin:55px auto}
+footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.field.full{grid-column:auto}.stats{grid-template-columns:1fr 1fr}main{margin:14px auto}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>School Management System</h1><small>Administrator Portal</small></div>
+  <button id="logoutBtn" class="secondary hidden" type="button">Log out</button>
+</header>
+
+<main>
+  <section id="loginPanel" class="panel">
+    <h2>Administrator Login</h2>
+    <p class="muted">Sign in with the administrator email and password created in Supabase Authentication.</p>
+    <form id="loginForm">
+      <div class="field"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required></div>
+      <div class="field" style="margin-top:13px"><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required></div>
+      <div class="actions">
+        <button class="primary" type="submit">Sign in</button>
+        <button class="secondary" id="forgotPasswordBtn" type="button">Forgot password?</button>
+      </div>
+    </form>
+    <div id="loginNotice" class="notice"></div>
+  </section>
+
+  <section id="recoveryPanel" class="panel hidden">
+    <h2>Set a New Administrator Password</h2>
+    <p class="muted">Open this page from the password-recovery email, then enter and confirm your new password.</p>
+    <form id="recoveryForm">
+      <div class="field">
+        <label for="newPassword">New password</label>
+        <input id="newPassword" type="password" minlength="8" autocomplete="new-password" required>
+      </div>
+      <div class="field" style="margin-top:13px">
+        <label for="confirmNewPassword">Confirm new password</label>
+        <input id="confirmNewPassword" type="password" minlength="8" autocomplete="new-password" required>
+      </div>
+      <div class="actions">
+        <button class="primary" id="saveNewPasswordBtn" type="submit">Save new password</button>
+        <button class="secondary" id="backToLoginBtn" type="button">Back to login</button>
+      </div>
+    </form>
+    <div id="recoveryNotice" class="notice"></div>
+  </section>
+
+  <section id="appPanel" class="hidden">
+    <div class="topline" style="margin-bottom:14px">
+      <div><h2 style="margin-bottom:4px">Administrator Dashboard</h2><div id="welcomeText" class="muted"></div></div>
+      <button id="refreshBtn" class="secondary" type="button">Refresh records</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="muted">Registered students</span><strong id="studentCount">0</strong></div>
+      <div class="stat"><span class="muted">Available classes</span><strong id="classCount">0</strong></div>
+      <div class="stat"><span class="muted">Portal access</span><strong style="font-size:17px">Administrator</strong></div>
+    </div>
+<section class="panel">
+  <h2>Teacher Management</h2>
+
+  <p class="muted">
+    Register teachers and assign them to classes and subjects.
+  </p>
+
+  <form id=" ">
+
+    <div class="grid">
+
+      <div class="field">
+        <label for="teacherFullName">Teacher's Full Name *</label>
+        <input id="teacherFullName" required>
+      </div>
+
+      <div class="field">
+        <label for="teacherUsername">Username *</label>
+        <input id="teacherUsername" required>
+      </div>
+
+      <div class="field">
+        <label for="teacherEmail">Email Address *</label>
+        <input id="teacherEmail" type="email" required>
+      </div>
+
+      <div class="field">
+        <label for="teacherPhone">Phone Number</label>
+        <input id="teacherPhone" type="tel">
+      </div>
+
+      <div class="field full">
+        <label for="teacherPassword">Temporary Password *</label>
+        <input id="teacherPassword"
+          type="password" minlength="8" required>
+      </div>
+
+    </div>
+
+    <h3>Class and Subject Assignments</h3>
+
+    <div class="field">
+      <label for="teacherClassId">Select Class</label>
+      <select id="teacherClassId">
+        <option value="">Select class</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="teacherSubjectId">Select Subject</label>
+      <select id="teacherSubjectId">
+        <option value="">Select subject</option>
+      </select>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="secondary"
+        id="addTeacherAssignmentBtn">
+        Add Assignment
+      </button>
+    </div>
+
+    <div id="teacherAssignmentList"></div>
+
+    <div class="actions">
+      <button type="submit" class="primary"
+        id="registerTeacherBtn">
+        Register Teacher
+      </button>
+    </div>
+
+    <div id="teacherNotice" class="notice"></div>
+
+  </form>
+</section>
+    <section class="panel">
+      <h2>Register a Student</h2>
+      <p class="muted">Admission number and full name are required. Choose a class from the existing classes in your database.</p>
+      <form id="studentForm">
+        <div class="grid">
+          <div class="field"><label for="admissionNumber">Admission number *</label><input id="admissionNumber" maxlength="60" required placeholder="e.g. NGSS/2026/001"></div>
+          <div class="field"><label for="fullName">Student's full name *</label><input id="fullName" maxlength="150" required placeholder="Surname First name Other name"></div>
+          <div class="field"><label for="gender">Gender</label><select id="gender"><option value="">Select gender</option><option>Female</option><option>Male</option><option>Other</option></select></div>
+          <div class="field"><label for="dateOfBirth">Date of birth</label><input id="dateOfBirth" type="date"></div>
+          <div class="field"><label for="classId">Class</label><select id="classId"><option value="">Loading classes…</option></select></div>
+          <div class="field"><label for="admissionDate">Admission date</label><input id="admissionDate" type="date"></div>
+          <div class="field"><label for="parentName">Parent/guardian name</label><input id="parentName" maxlength="150"></div>
+          <div class="field"><label for="parentPhone">Parent/guardian phone</label><input id="parentPhone" type="tel" maxlength="30" placeholder="e.g. 080…"></div>
+          <div class="field full"><label for="address">Residential address</label><input id="address" maxlength="300"></div>
+          <div class="field full"><label for="photoUrl">Student photograph URL (optional)</label><input id="photoUrl" type="url" placeholder="Add a secure image URL if one is available"><small class="muted">Direct photo-file upload will be enabled after the private Supabase Storage bucket and its access policies are configured.</small></div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="saveStudentBtn" type="submit">Save student</button>
+          <button class="secondary" id="clearFormBtn" type="button">Clear form</button>
+        </div>
+      </form>
+      <div id="studentNotice" class="notice"></div>
+    </section>
+
+    <section class="panel">
+      <div class="topline"><h2 style="margin:0">Student Register</h2><input id="searchStudents" style="max-width:290px" type="search" placeholder="Search name or admission number"></div>
+      <div class="tablewrap" style="margin-top:14px">
+        <table>
+          <thead><tr><th>Admission No.</th><th>Student name</th><th>Class</th><th>Gender</th><th>Admission date</th></tr></thead>
+          <tbody id="studentRows"><tr><td colspan="5" class="muted">Sign in and load records.</td></tr></tbody>
+        </table>
+      </div>
+      <div id="listNotice" class="notice"></div>
+    </section>
+  </section>
+</main>
+<footer>School Management System · Keep administrator credentials private.</footer>
+
+<script>
+/*
+  SETUP:
+  1. These values are this project's Supabase Project URL and publishable key.
+  2. Never put a service_role or secret key in this file.
+  3. Password recovery requires this page to be hosted at a public HTTPS URL
+     listed in Supabase Authentication > URL Configuration.
+*/
+const SUPABASE_URL = "https://okvjspgrgyloumfnzkqq.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_NlPqagiMJZSQMt9ycCt-tg_LN_Jx-dv";
+
+let supabaseClient = null;
+let allStudents = [];
+let classNames = new Map();
+let teacherAssignments = [];
+
+const $ = (id) => document.getElementById(id);
+function showNotice(id, message, type="ok") {
+  const el = $(id); el.textContent = message; el.className = "notice " + type;
+}
+function clearNotice(id) { const el=$(id); el.textContent=""; el.className="notice"; }
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function configured() {
+  return !SUPABASE_URL.includes("PASTE_") && !SUPABASE_ANON_KEY.includes("PASTE_");
+}
+function setSignedIn(isIn) {
+  $("loginPanel").classList.toggle("hidden", isIn);
+  $("recoveryPanel").classList.add("hidden");
+  $("appPanel").classList.toggle("hidden", !isIn);
+  $("logoutBtn").classList.toggle("hidden", !isIn);
+}
+function showRecoveryScreen() {
+  $("loginPanel").classList.add("hidden");
+  $("appPanel").classList.add("hidden");
+  $("recoveryPanel").classList.remove("hidden");
+  $("logoutBtn").classList.add("hidden");
+}
+async function verifyAdministrator(user) {
+  const {data, error} = await supabaseClient.from("profiles")
+    .select("full_name, role, is_active").eq("id", user.id).maybeSingle();
+  if (error) throw new Error("Could not verify your administrator profile: " + error.message);
+  if (!data || data.role !== "admin" || data.is_active !== true) {
+    await supabaseClient.auth.signOut();
+    throw new Error("This account is not an active school administrator. Ask the system administrator to check its profile.");
+  }
+  $("welcomeText").textContent = "Signed in as " + (data.full_name || user.email);
+}
+async function loadClasses() {
+  const { data, error } = await supabaseClient
+    .from("classes")
+    .select("id, class_name")
+    .order("class_name");
+
+  if (error) {
+    throw new Error("Could not load classes: " + error.message);
+  }
+
+  classNames = new Map(
+    (data || []).map(c => [c.id, c.class_name])
+  );
+
+  // Populate the student class dropdown
+  const studentSelect = $("classId");
+
+  studentSelect.innerHTML =
+    '<option value="">Select class</option>' +
+    (data || []).map(c =>
+      `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)}</option>`
+    ).join("");
+
+  // Populate the teacher class dropdown
+  const teacherSelect = $("teacherClassId");
+
+  if (teacherSelect) {
+    teacherSelect.innerHTML =
+      '<option value="">Select class</option>' +
+      (data || []).map(c =>
+        `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)}</option>`
+      ).join("");
+  }
+
+  $("classCount").textContent = (data || []).length;
+}
+async function loadSubjects(classId) {
+  const subjectSelect = $("teacherSubjectId");
+
+  subjectSelect.innerHTML =
+    '<option value="">Select subject</option>';
+
+  if (!classId) return;
+
+  const { data, error } = await supabaseClient
+    .from("subjects")
+    .select("id, subject_name")
+    .eq("class_id", classId)
+    .order("subject_name");
+
+  if (error) {
+    throw new Error("Could not load subjects: " + error.message);
+  }
+
+  subjectSelect.innerHTML =
+    '<option value="">Select subject</option>' +
+    (data || []).map(s =>
+      `<option value="${escapeHtml(s.id)}">${escapeHtml(s.subject_name)}</option>`
+    ).join("");
+}
+$("teacherClassId").addEventListener("change", async function () {
+  try {
+    await loadSubjects(this.value);
+  } catch (error) {
+    showNotice("teacherNotice", error.message, "err");
+  }
+});
+async function loadStudents() {
+  const {data, error} = await supabaseClient.from("students")
+    .select("admission_number, full_name, class_id, gender, admission_date")
+    .order("full_name", {ascending:true});
+  if (error) throw new Error("Could not load student register: " + error.message);
+  allStudents = data || [];
+  $("studentCount").textContent = allStudents.length;
+  renderStudents();
+}
+function renderStudents() {
+  const q = $("searchStudents").value.trim().toLowerCase();
+  const rows = allStudents.filter(s =>
+    (s.full_name || "").toLowerCase().includes(q) ||
+    (s.admission_number || "").toLowerCase().includes(q)
+  );
+  $("studentRows").innerHTML = rows.length ? rows.map(s => `<tr>
+    <td>${escapeHtml(s.admission_number)}</td>
+    <td>${escapeHtml(s.full_name)}</td>
+    <td>${escapeHtml(classNames.get(s.class_id) || "Not assigned")}</td>
+    <td>${escapeHtml(s.gender || "—")}</td>
+    <td>${escapeHtml(s.admission_date || "—")}</td>
+  </tr>`).join("") : '<tr><td colspan="5" class="muted">No matching student records.</td></tr>';
+}
+async function loadDashboard() {
+  clearNotice("listNotice");
+  try { await loadClasses(); await loadStudents(); }
+  catch (e) { showNotice("listNotice", e.message, "err"); }
+}
+$("loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault(); clearNotice("loginNotice");
+  if (!configured()) {
+    showNotice("loginNotice", "First add your Supabase Project URL and publishable key in the configuration section near the bottom of index.html.", "err"); return;
+  }
+  const button = $("loginForm").querySelector("button[type=submit]");
+  button.disabled = true; button.textContent = "Signing in…";
+  try {
+    const {data, error} = await supabaseClient.auth.signInWithPassword({
+      email: $("loginEmail").value.trim(), password: $("loginPassword").value
+    });
+    if (error) throw error;
+    await verifyAdministrator(data.user);
+    setSignedIn(true); await loadDashboard();
+  } catch (e) { showNotice("loginNotice", e.message || "Login failed.", "err"); }
+  finally { button.disabled = false; button.textContent = "Sign in"; }
+});
+$("forgotPasswordBtn").addEventListener("click", async () => {
+  clearNotice("loginNotice");
+  const email = $("loginEmail").value.trim();
+  if (!email) {
+    showNotice("loginNotice", "Enter your administrator email address first, then tap Forgot password.", "err");
+    $("loginEmail").focus();
+    return;
+  }
+  // Supabase must redirect to a public HTTPS page listed in Authentication > URL Configuration.
+  if (location.protocol !== "https:") {
+    showNotice("loginNotice",
+      "Password recovery cannot return to a phone's local content:// file. First host this HTML application at a public HTTPS address and add that address to Supabase Authentication > URL Configuration. Alternatively, an administrator can set a temporary password for this Auth user from the Supabase dashboard.",
+      "err");
+    return;
+  }
+  if (!supabaseClient) {
+  showNotice("loginNotice", "Supabase is not initialized. Reload the page and check your internet connection.", "err");
+  return;
+}
+const button = $("forgotPasswordBtn");
+  button.disabled = true; button.textContent = "Sending…";
+  try {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.href.split("#")[0]
+    });
+    if (error) throw error;
+    showNotice("loginNotice", "Password recovery email sent. Check your inbox and spam folder, then open the link on this hosted application.", "ok");
+  } catch (e) {
+    showNotice("loginNotice", e.message || "Could not send the recovery email.", "err");
+  } finally {
+    button.disabled = false; button.textContent = "Forgot password?";
+  }
+});
+
+$("recoveryForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearNotice("recoveryNotice");
+  const password = $("newPassword").value;
+  const confirmation = $("confirmNewPassword").value;
+  if (password.length < 8) {
+    showNotice("recoveryNotice", "Use a password with at least 8 characters.", "err");
+    return;
+  }
+  if (password !== confirmation) {
+    showNotice("recoveryNotice", "The two passwords do not match.", "err");
+    return;
+  }
+  const button = $("saveNewPasswordBtn");
+  button.disabled = true; button.textContent = "Updating…";
+  try {
+    const { error } = await supabaseClient.auth.updateUser({ password });
+    if (error) throw error;
+    showNotice("recoveryNotice", "Your password has been updated. You can now return to login and sign in with the new password.", "ok");
+    $("recoveryForm").reset();
+  } catch (e) {
+    showNotice("recoveryNotice", e.message || "Could not update the password. Request a fresh recovery email and try again.", "err");
+  } finally {
+    button.disabled = false; button.textContent = "Save new password";
+  }
+});
+$("backToLoginBtn").addEventListener("click", () => {
+  $("recoveryPanel").classList.add("hidden");
+  $("loginPanel").classList.remove("hidden");
+  clearNotice("recoveryNotice");
+});
+
+$("studentForm").addEventListener("submit", async (event) => {
+  event.preventDefault(); clearNotice("studentNotice");
+  const button = $("saveStudentBtn"); button.disabled = true; button.textContent = "Saving…";
+  const admissionNumber = $("admissionNumber").value.trim();
+  const fullName = $("fullName").value.trim();
+  if (!admissionNumber || !fullName) {
+    showNotice("studentNotice", "Admission number and full name are required.", "err");
+    button.disabled=false; button.textContent="Save student"; return;
+  }
+  const record = {
+    admission_number: admissionNumber,
+    full_name: fullName,
+    gender: $("gender").value || null,
+    date_of_birth: $("dateOfBirth").value || null,
+    class_id: $("classId").value || null,
+    
